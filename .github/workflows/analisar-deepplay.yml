@@ -33,33 +33,69 @@ jobs:
           unzip -q deepplay.zip -d analise/deepplay
           unzip -q USRDIR.zip -d analise/usrdir
 
-      - name: Criar relatório detalhado
+      - name: Inspecionar manifesto e metadados dos módulos
         run: |
+          set -euo pipefail
+          REPORT=inspecao-plugin-youtube.txt
           {
-            echo "RELATORIO DE ANALISE DEEPPLAY"
+            echo "INSPECAO DO PLUGIN YOUTUBE MUSIC - DEEPPLAY"
             echo "Gerado em: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
             echo
-            echo "=== RESUMO ==="
-            echo "DATA: $(find analise/deepplay -type f | wc -l) arquivos"
-            echo "USRDIR: $(find analise/usrdir -type f | wc -l) arquivos"
+            echo "=== MANIFESTO plugin.json ==="
+            MANIFEST="$(find analise/deepplay -type f -path '*/youtube-music/plugin.json' -print -quit)"
+            if [ -n "$MANIFEST" ]; then
+              python3 - "$MANIFEST" <<'PY'
+          import json,sys
+          p=sys.argv[1]
+          raw=open(p,encoding="utf-8").read()
+          try:
+              print(json.dumps(json.loads(raw),ensure_ascii=False,indent=2))
+          except Exception as e:
+              print("JSON invalido:",e)
+              print(raw[:12000])
+          PY
+            else
+              echo "plugin.json nao encontrado"
+            fi
             echo
-            echo "=== ARQUIVOS DATA (caminho | bytes) ==="
-            find analise/deepplay -type f -printf '%P | %s bytes\n' | sort
+            echo "=== ARQUIVOS DO PLUGIN (sem dados de conta/biblioteca) ==="
+            find analise/deepplay -type f -path '*/youtube-music/*' \
+              ! -name 'account-*.txt' ! -name 'library-*.txt' \
+              -printf '%P | %s bytes\n' | sort
             echo
-            echo "=== ARQUIVOS USRDIR (caminho | bytes) ==="
-            find analise/usrdir -type f -printf '%P | %s bytes\n' | sort
+            echo "=== METADADOS DO MODULE.SPRX ==="
+            MODULE="$(find analise/deepplay -type f -path '*/youtube-music/module.sprx' -print -quit)"
+            if [ -n "$MODULE" ]; then
+              file "$MODULE" || true
+              readelf -h "$MODULE" 2>&1 | head -n 35 || true
+              echo
+              echo "--- strings relevantes ---"
+              strings -a -n 5 "$MODULE" | grep -Ei 'youtube|music|deepplay|plugin|http|https|api|play|search|init|load|unload|version|error|config|sprx|rpc|callback|export|import' | head -n 250 || true
+            else
+              echo "module.sprx nao encontrado"
+            fi
             echo
-            echo "=== COMPONENTES IMPORTANTES ==="
-            find analise -type f | grep -Ei '\\.(sprx|self|prx|elf|rpx|xml|cfg|ini|json|html|js|css|png|jpg|mp3|at3|bin)$' | while IFS= read -r file; do stat -c '%n | %s bytes' "$file"; done | sort || true
-          } > relatorio-deepplay.txt
+            echo "=== METADADOS DO PLUGIN PRINCIPAL ==="
+            MAIN="$(find analise/usrdir -type f -name 'deepplay-ps.sprx' -print -quit)"
+            if [ -n "$MAIN" ]; then
+              file "$MAIN" || true
+              readelf -h "$MAIN" 2>&1 | head -n 35 || true
+              echo
+              echo "--- strings relevantes ---"
+              strings -a -n 5 "$MAIN" | grep -Ei 'deepplay|plugin|youtube|music|load|unload|register|module|sprx|rpc|callback|config|error' | head -n 200 || true
+            else
+              echo "deepplay-ps.sprx nao encontrado"
+            fi
+            echo
+            echo "=== NOTA DE PRIVACIDADE ==="
+            echo "Os arquivos account-*.txt e library-*.txt foram deliberadamente ignorados."
+          } > "$REPORT"
+          cat "$REPORT"
 
-          echo "Relatorio criado:"
-          wc -l relatorio-deepplay.txt
-
-      - name: Publicar relatório
+      - name: Publicar inspeção
         uses: actions/upload-artifact@v4
         with:
-          name: relatorio-deepplay
-          path: relatorio-deepplay.txt
+          name: inspecao-plugin-youtube
+          path: inspecao-plugin-youtube.txt
           if-no-files-found: error
           retention-days: 7
