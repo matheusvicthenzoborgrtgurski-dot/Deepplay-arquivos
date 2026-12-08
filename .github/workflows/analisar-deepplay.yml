@@ -96,6 +96,26 @@ jobs:
           } > "$REPORT"
           cat "$REPORT"
 
+      - name: Procurar versão e metadados do DeepWater
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT=inspecao-plugin-youtube.txt
+          {
+            echo
+            echo "=== BUSCA DE VERSAO / METADADOS DEEPWATER ==="
+            echo "Arquivos de conta e biblioteca permanecem excluidos."
+            find analise -type f \( -iname '*.json' -o -iname '*.xml' -o -iname '*.yml' -o -iname '*.yaml' -o -iname '*.ini' -o -iname '*.cfg' -o -iname '*.conf' -o -iname '*.toml' -o -iname '*.txt' -o -iname '*.md' \) \
+              ! -name 'account-*.txt' ! -name 'library-*.txt' -print0 |
+              xargs -0 -r grep -IinE -m 5 'deepwater|deep[ _-]?water|project[ _-]?version|version[ _-]?(name|code)?' 2>/dev/null |
+              head -n 250 || true
+            echo
+            echo "=== NOMES DE ARQUIVOS COM POSSIVEIS METADADOS ==="
+            find analise -type f \( -iname '*version*' -o -iname '*manifest*' -o -iname '*deepwater*' -o -iname '*deep-water*' -o -iname '*info*' \) \
+              ! -name 'account-*.txt' ! -name 'library-*.txt' -printf '%P | %s bytes\n' | sort | head -n 250
+          } >> "$REPORT"
+          cat "$REPORT"
+
       - name: Publicar inspeção
         uses: actions/upload-artifact@v4
         with:
