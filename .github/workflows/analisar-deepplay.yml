@@ -1,0 +1,72 @@
+name: Analisar arquivos DeepPlay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Verificar arquivos de entrada
+        run: |
+          test -f USRDIR.zip
+          mkdir -p analise/deepplay analise/usrdir
+
+      - name: Baixar ZIP da Release
+        run: |
+          curl --fail --location --retry 3 \
+            "https://github.com/matheusvicthenzoborgrtgurski-dot/Deepplay-arquivos/releases/download/deepplay-data-v1/deepplay.zip" \
+            --output deepplay.zip
+
+      - name: Validar e extrair ZIPs
+        run: |
+          unzip -tq deepplay.zip
+          unzip -tq USRDIR.zip
+          unzip -q deepplay.zip -d analise/deepplay
+          unzip -q USRDIR.zip -d analise/usrdir
+
+      - name: Criar relatório detalhado
+        run: |
+          {
+            echo "RELATORIO DE ANALISE DEEPPLAY"
+            echo "Gerado em: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            echo
+            echo "=== RESUMO ==="
+            echo "DATA: $(find analise/deepplay -type f | wc -l) arquivos"
+            echo "USRDIR: $(find analise/usrdir -type f | wc -l) arquivos"
+            echo
+            echo "=== ARQUIVOS DATA (caminho | bytes) ==="
+            find analise/deepplay -type f -printf '%P | %s bytes\n' | sort
+            echo
+            echo "=== ARQUIVOS USRDIR (caminho | bytes) ==="
+            find analise/usrdir -type f -printf '%P | %s bytes\n' | sort
+            echo
+            echo "=== COMPONENTES IMPORTANTES ==="
+            find analise -type f \(
+              -iname '*.sprx' -o -iname '*.self' -o -iname '*.prx' \
+              -o -iname '*.elf' -o -iname '*.rpx' -o -iname '*.xml' \
+              -o -iname '*.cfg' -o -iname '*.ini' -o -iname '*.json' \
+              -o -iname '*.html' -o -iname '*.js' -o -iname '*.css' \
+              -o -iname '*.png' -o -iname '*.jpg' -o -iname '*.mp3' \
+              -o -iname '*.at3' -o -iname '*.bin'
+            \) -printf '%P | %s bytes\n' | sort
+          } > relatorio-deepplay.txt
+
+          echo "Relatorio criado:"
+          wc -l relatorio-deepplay.txt
+
+      - name: Publicar relatório
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-deepplay
+          path: relatorio-deepplay.txt
+          if-no-files-found: error
+          retention-days: 7
