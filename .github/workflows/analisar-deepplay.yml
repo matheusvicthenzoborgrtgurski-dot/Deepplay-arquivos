@@ -50,14 +50,7 @@ jobs:
             find analise/usrdir -type f -printf '%P | %s bytes\n' | sort
             echo
             echo "=== COMPONENTES IMPORTANTES ==="
-            find analise -type f \(
-              -iname '*.sprx' -o -iname '*.self' -o -iname '*.prx' \
-              -o -iname '*.elf' -o -iname '*.rpx' -o -iname '*.xml' \
-              -o -iname '*.cfg' -o -iname '*.ini' -o -iname '*.json' \
-              -o -iname '*.html' -o -iname '*.js' -o -iname '*.css' \
-              -o -iname '*.png' -o -iname '*.jpg' -o -iname '*.mp3' \
-              -o -iname '*.at3' -o -iname '*.bin'
-            \) -printf '%P | %s bytes\n' | sort
+            find analise -type f | grep -Ei '\\.(sprx|self|prx|elf|rpx|xml|cfg|ini|json|html|js|css|png|jpg|mp3|at3|bin)$' | while IFS= read -r file; do stat -c '%n | %s bytes' "$file"; done | sort || true
           } > relatorio-deepplay.txt
 
           echo "Relatorio criado:"
